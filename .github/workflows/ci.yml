@@ -1,0 +1,69 @@
+name: Plugin CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate workspace and plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate repository metadata, scripts, and layout
+        id: plugins
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -v
+          python3 - <<'PY'
+          import json
+          import re
+          import tomllib
+          from pathlib import Path
+
+          index = json.loads(Path("index.json").read_text(encoding="utf-8"))
+          if not isinstance(index, list):
+              raise SystemExit("index.json must be a JSON array")
+          with Path("Cargo.toml").open("rb") as file:
+              cargo = tomllib.load(file)
+          workspace = cargo.get("workspace", {})
+          members = workspace.get("members")
+          if workspace.get("resolver") != "3":
+              raise SystemExit("Cargo workspace resolver must be 3")
+          if not isinstance(members, list) or not all(isinstance(member, str) for member in members):
+              raise SystemExit("Cargo workspace members must be an explicit string array")
+          member_pattern = re.compile(r"plugins/[a-z0-9][a-z0-9_-]*\Z", re.ASCII)
+          if any(not member_pattern.fullmatch(member) for member in members):
+              raise SystemExit("Cargo members must name concrete plugins/<id> directories without globs")
+          if len(members) != len(set(members)):
+              raise SystemExit("Cargo members must be unique")
+          PY
+          python3 scripts/repo.py discover
+      - name: Install and verify Rust and WASI Preview 2
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add wasm32-wasip2 --toolchain stable
+          rustup target list --installed --toolchain stable | grep -Fxq wasm32-wasip2
+          rustc --version
+          cargo --version
+          mkdir -p target
+          cargo metadata --format-version 1 --no-deps > target/workspace-metadata.json
+      - name: Install and validate released wsd-plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_MISSING: ${{ steps.plugins.outputs.has_plugins == 'false' }}
+          REQUIRE_PIN: 'false'
+          WSD_PLUGIN_RELEASE_TAG: ${{ vars.WSD_PLUGIN_RELEASE_TAG }}
+          WSD_PLUGIN_RELEASE_SHA256: ${{ vars.WSD_PLUGIN_RELEASE_SHA256 }}
+        run: python3 scripts/install_cli.py
+      - name: Build, pack, and verify plugins without a signing key
+        run: python3 scripts/repo.py build
