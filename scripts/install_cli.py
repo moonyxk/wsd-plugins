@@ -14,7 +14,7 @@ import tarfile
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL_DIR = ROOT / "target" / "tooling"
@@ -66,8 +66,8 @@ def asset_url(release: dict, asset: dict) -> str:
     name = asset["name"]
     url = asset.get("browser_download_url", "")
     parts = urlsplit(url)
-    expected_path = f"/{UPSTREAM}/releases/download/{quote(tag, safe='')}/{quote(name, safe='')}"
-    if parts.scheme != "https" or parts.netloc.lower() != "github.com" or parts.path != expected_path or parts.query or parts.fragment:
+    expected_path = f"/{UPSTREAM}/releases/download/{tag}/{name}"
+    if parts.scheme != "https" or parts.netloc.lower() != "github.com" or unquote(parts.path) != expected_path or parts.query or parts.fragment:
         raise ValueError("Upstream asset URL is not the expected official GitHub release URL")
     return url
 

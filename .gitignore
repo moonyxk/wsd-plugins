@@ -5,3 +5,4 @@
 /.wsd-signing-key
 __pycache__/
 *.py[cod]
+*.key

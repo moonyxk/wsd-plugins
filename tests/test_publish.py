@@ -1,5 +1,7 @@
 import base64
 import copy
+import contextlib
+import io
 import hashlib
 import json
 import sys
@@ -82,6 +84,9 @@ class PublishTest(unittest.TestCase):
         self.root = Path(self.scratch.name)
         self.release_dir = self.root / "release"
         self.release_dir.mkdir()
+        redirect = contextlib.redirect_stdout(io.StringIO())
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
 
     def files(self, data):
         entry = make_entry(data)

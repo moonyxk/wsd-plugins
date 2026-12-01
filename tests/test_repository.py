@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -116,7 +117,8 @@ class RepositoryTest(Fixture):
                 Path(args[args.index("--output") + 1]).write_bytes(generated.read_bytes())
             return subprocess.CompletedProcess(args, 0)
 
-        with mock.patch.object(repo, "TARGET", fake_target), mock.patch.object(repo.subprocess, "run", side_effect=run):
+        with mock.patch.object(repo, "TARGET", fake_target), mock.patch.object(repo.subprocess, "run", side_effect=run), \
+             contextlib.redirect_stdout(io.StringIO()):
             repo.build_plugins([source], "clock-v1.2.3")
         self.assertEqual(calls, ["build", "pack", "verify"])
 
@@ -150,6 +152,11 @@ class InstallerTest(Fixture):
         malicious = dict(stable["assets"][0], browser_download_url="https://evil.example/asset")
         with self.assertRaisesRegex(ValueError, "official GitHub"):
             install_cli.asset_url(stable, malicious)
+        tag = "v1.2.3+build.4"
+        name = f"wsd-plugin-{tag}-{install_cli.TARGET}.tar.gz"
+        plus_release = {"tag_name": tag}
+        plus_asset = {"name": name, "browser_download_url": f"https://github.com/{install_cli.UPSTREAM}/releases/download/{tag}/{name}"}
+        self.assertEqual(install_cli.asset_url(plus_release, plus_asset), plus_asset["browser_download_url"])
 
     def test_archive_rejects_traversal_and_symlinks(self):
         for name, mode in (("../wsd-plugin", tarfile.REGTYPE), ("wsd-plugin", tarfile.SYMTYPE)):
@@ -162,7 +169,7 @@ class InstallerTest(Fixture):
         output = self.root / "output"
         with mock.patch.dict(os.environ, {"ALLOW_MISSING": "true", "GITHUB_OUTPUT": str(output)}, clear=True), \
              mock.patch.object(install_cli, "TOOL_DIR", self.root / "tool"), \
-             mock.patch.object(install_cli, "request_json", return_value=[]):
+             mock.patch.object(install_cli, "request_json", return_value=[]), contextlib.redirect_stdout(io.StringIO()):
             install_cli.main()
         self.assertIn("installed=false", output.read_text(encoding="utf-8"))
 
@@ -175,7 +182,8 @@ class InstallerTest(Fixture):
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(install_cli, "TOOL_DIR", self.root / "tool"), \
              mock.patch.object(install_cli, "request_json", return_value=[release]), \
              mock.patch.object(install_cli, "fetch_asset", return_value=data), \
-             mock.patch.object(install_cli.subprocess, "run", return_value=result) as run:
+             mock.patch.object(install_cli.subprocess, "run", return_value=result) as run, \
+             contextlib.redirect_stdout(io.StringIO()):
             install_cli.main()
         self.assertTrue((self.root / "tool" / "bin" / "wsd-plugin").is_file())
         self.assertNotIn("GH_TOKEN", run.call_args.kwargs["env"])

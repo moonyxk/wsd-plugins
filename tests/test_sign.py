@@ -45,6 +45,18 @@ class SigningTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("output suppressed", result.stdout)
 
+    def test_existing_signing_file_is_never_overwritten(self):
+        existing = self.root / ".wsd-signing-key"
+        existing.write_text("existing file", encoding="utf-8")
+        secret = "test-only-private-key-value"
+        env = os.environ.copy()
+        env.update(GITHUB_WORKSPACE=str(self.root), WSD_PLUGIN_SIGNING_KEY=secret)
+        result = subprocess.run(["bash", str(ROOT / "scripts" / "sign.sh"), "package.wsd"],
+                                cwd=self.root, env=env, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(secret, result.stdout + result.stderr)
+        self.assertEqual(existing.read_text(encoding="utf-8"), "existing file")
+
 
 if __name__ == "__main__":
     unittest.main()
