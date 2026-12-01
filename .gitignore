@@ -1,0 +1,7 @@
+/target/
+/plugins/*/target/
+/plugins/*/plugin.wasm
+/plugins/*/*.wsd
+/.wsd-signing-key
+__pycache__/
+*.py[cod]
