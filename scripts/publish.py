@@ -48,15 +48,20 @@ def validate_entry(entry: object, tag: str = "") -> dict:
     return entry
 
 
-def merge_index(index: object, entry: dict) -> tuple[dict, bool]:
+def merge_index(index: object, entry: dict) -> tuple[list | dict, bool]:
     validate_entry(entry)
-    if not isinstance(index, dict) or index.get("schema_version") != 1 or not isinstance(index.get("plugins"), list):
+    container = None
+    if isinstance(index, list):
+        current = index
+    elif isinstance(index, dict) and index.get("schema_version") == 1 and isinstance(index.get("plugins"), list):
+        current = index["plugins"]
+        container = dict(index)
+    else:
         raise ValueError("index.json has an unsupported schema")
-    result = dict(index)
     entries = []
     identities = set()
     exists = False
-    for existing in index["plugins"]:
+    for existing in current:
         validate_entry(existing)
         identity = (existing["id"], existing["version"])
         if identity in identities:
@@ -70,8 +75,10 @@ def merge_index(index: object, entry: dict) -> tuple[dict, bool]:
     if not exists:
         entries.append(entry)
         entries.sort(key=lambda item: (item["id"], item["version"]))
-    result["plugins"] = entries
-    return result, not exists
+    if container is None:
+        return entries, not exists
+    container["plugins"] = entries
+    return container, not exists
 
 
 class ApiError(Exception):
@@ -143,8 +150,12 @@ def check_assets(assets: list[dict], entry: dict) -> None:
     indexes = [asset for asset in assets if asset.get("name") == "index.json" and asset.get("state") == "uploaded"]
     if len(indexes) != 1:
         raise ValueError("Published release is missing its index.json asset")
-    index_bytes = (json.dumps({"schema_version": 1, "plugins": [entry]}, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    if indexes[0].get("size") != len(index_bytes) or indexes[0].get("digest") != "sha256:" + hashlib.sha256(index_bytes).hexdigest():
+    payloads = ([entry], {"schema_version": 1, "plugins": [entry]})
+    expected_indexes = set()
+    for payload in payloads:
+        data = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        expected_indexes.add((len(data), "sha256:" + hashlib.sha256(data).hexdigest()))
+    if (indexes[0].get("size"), indexes[0].get("digest")) not in expected_indexes:
         raise ValueError("Published index.json does not match release metadata")
     if entry["icon_url"] is not None:
         icon_name = f'{entry["id"]}-{entry["version"]}.png'
@@ -209,7 +220,7 @@ def publication_files(entry: dict, package: Path, release_dir: Path) -> list[Pat
     index = release_dir / "index.json"
     if index.is_symlink() or not index.is_file():
         raise ValueError("Missing release index.json")
-    if json.loads(index.read_text(encoding="utf-8")) != {"schema_version": 1, "plugins": [entry]}:
+    if json.loads(index.read_text(encoding="utf-8")) not in ([entry], {"schema_version": 1, "plugins": [entry]}):
         raise ValueError("Release index.json does not match the package metadata")
     files = [package, index]
     if entry["icon_url"] is not None:

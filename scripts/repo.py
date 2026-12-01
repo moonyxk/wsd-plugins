@@ -93,6 +93,15 @@ def resolve_tag(plugins: list[dict], tag: str) -> dict:
     return matches[0]
 
 
+def resolve_plugin(plugins: list[dict], plugin_id: str) -> dict:
+    if not ID_RE.fullmatch(plugin_id):
+        raise ValueError("Plugin id must start with a lowercase ASCII letter/digit and contain only lowercase letters, digits, '-' or '_'")
+    matches = [plugin for plugin in plugins if plugin_id == plugin["id"]]
+    if len(matches) != 1:
+        raise ValueError(f"Plugin {plugin_id!r} must match exactly one directory under plugins/")
+    return matches[0]
+
+
 def gha_output(**values: object) -> None:
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
@@ -193,7 +202,7 @@ def write_release_metadata(package: Path, plugin: dict) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "entry.json").write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     (output_dir / "index.json").write_text(
-        json.dumps({"schema_version": 1, "plugins": [entry]}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+        json.dumps([entry], indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
     )
     if icon is not None:
         (output_dir / f'{plugin["id"]}-{plugin["version"]}.png').write_bytes(icon)
@@ -204,14 +213,22 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("discover", "build", "inspect-unsigned", "metadata"))
     parser.add_argument("--tag", default="")
+    parser.add_argument("--plugin", default="")
     parser.add_argument("--package", type=Path)
     args = parser.parse_args()
+    if args.plugin and args.command != "discover":
+        parser.error("--plugin is only valid with discover")
+    if args.tag and args.plugin:
+        parser.error("--tag and --plugin are mutually exclusive")
     plugins = discover_plugins()
     if args.command == "discover":
         selected = resolve_tag(plugins, args.tag) if args.tag else None
+        if args.plugin:
+            selected = resolve_plugin(plugins, args.plugin)
         values = {"has_plugins": str(bool(plugins)).lower()}
         if selected:
             values.update(plugin_id=selected["id"], version=selected["version"],
+                          tag=f'{selected["id"]}-v{selected["version"]}',
                           package=f'{selected["id"]}-{selected["version"]}.wsd')
         gha_output(**values)
         print(f"Validated {len(plugins)} plugin(s).")
