@@ -1,0 +1,17 @@
+[package]
+name = "wsd-powerpoint-plugin"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wsd-plugin-sdk = { git = "https://github.com/moonyxk/WirelessStreamDeck", rev = "601ac94922e1543e7d2d4802040eb0dd0e03b27a" }

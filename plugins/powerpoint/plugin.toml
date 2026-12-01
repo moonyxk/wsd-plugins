@@ -1,0 +1,66 @@
+id = "powerpoint"
+name = "PowerPoint"
+version = "0.1.0"
+component = "plugin.wasm"
+capabilities = ["app-bridge:powerpoint", "storage"]
+status_interval_ms = 1000
+
+[[actions]]
+id = "start"
+name = "Start"
+description = "Start the presentation."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "end"
+name = "End"
+description = "End the presentation."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "next"
+name = "Next slide"
+description = "Advance to the next slide."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "previous"
+name = "Previous slide"
+description = "Return to the previous slide."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "goto"
+name = "Go to slide"
+description = "Jump to a selected slide."
+settings_schema = { type = "object", additionalProperties = false, required = ["slide"], properties = { slide = { title = "Slide", "x-wsd-options" = "dynamic", anyOf = [{ type = "string", pattern = "^[1-9][0-9]*$", maxLength = 6 }, { type = "integer", minimum = 1, maximum = 100000 }, { type = "number", minimum = 1, maximum = 100000, multipleOf = 1 }] } } }
+
+[[actions]]
+id = "black"
+name = "Black screen"
+description = "Switch the slide show to a black screen."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "white"
+name = "White screen"
+description = "Switch the slide show to a white screen."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "pen"
+name = "Pen"
+description = "Select the pen pointer."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "laser"
+name = "Laser pointer"
+description = "Select the laser pointer."
+settings_schema = { type = "object", additionalProperties = false }
+
+[[actions]]
+id = "timer_reset"
+name = "Reset timer"
+description = "Reset the presentation timer while a slide show is running."
+settings_schema = { type = "object", additionalProperties = false }

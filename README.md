@@ -5,11 +5,12 @@ Dieses ?ffentliche Repository baut, pr?ft, signiert und ver?ffentlicht die vom P
 
 ## Status
 
-Derzeit gibt es noch kein offizielles Plugin und keinen Plugin-Release. Das
-PowerPoint-Plugin geh?rt zu Issue
-[#12](https://github.com/moonyxk/WirelessStreamDeck/issues/12) und ist hier noch
-nicht enthalten. `index.json` startet als leeres JSON-Array und wird sp?ter von
-ver?ffentlichten Releases gepflegt; die Galerie ist Aufgabe von Issue #13.
+Das offizielle PowerPoint-Plugin aus Issue
+[#12](https://github.com/moonyxk/WirelessStreamDeck/issues/12) ist unter
+`plugins/powerpoint/` implementiert. Es ist noch **nicht ver?ffentlicht**:
+`index.json` bleibt `[]`, bis ein unver?nderliches, offiziell signiertes
+`.wsd`-Release existiert. Der ben?tigte Host-Bridge-Code wird separat im
+Hauptrepository entwickelt.
 
 ## Struktur und Konventionen
 
@@ -19,11 +20,10 @@ Manifest-ID und Ordnername m?ssen ?bereinstimmen. IDs d?rfen mit einem kleinen
 ASCII-Buchstaben oder einer Ziffer beginnen und enthalten nur `a-z`, `0-9`, `-`
 und `_`; Versionen verwenden SemVer.
 
-Solange kein Plugin existiert, ist der Cargo-Workspace mit `members = []`
-bewusst leer. Beim ersten Plugin wird `"plugins/<id>"` explizit zu `members`
-hinzugef?gt; `plugins/*` bleibt vermieden, damit weder `.gitkeep` noch sp?tere
-Hilfsdateien als Cargo-Pakete interpretiert werden. `plugins/.gitkeep` h?lt den
-leeren Ordner im Repository.
+Aktive Plugins werden explizit in `Cargo.toml` als `"plugins/<id>"` zu
+`members` hinzugef?gt. `plugins/*` wird bewusst nicht verwendet, damit Hilfsdateien
+nicht als Cargo-Pakete interpretiert werden. Aktuell ist
+`plugins/powerpoint` das einzige Mitglied.
 
 Das Manifest, die Capabilities und das `.wsd`-Format beschreibt die
 [Plugin-API](https://github.com/moonyxk/WirelessStreamDeck/blob/main/docs/plugin/plugin-api.md).
@@ -35,16 +35,24 @@ Voraussetzungen sind Rust, `wasm32-wasip2` und eine passende `wsd-plugin`-CLI:
 ```powershell
 rustup target add wasm32-wasip2
 wsd-plugin build plugins\<id>
-wsd-plugin pack plugins\<id>
+wsd-plugin pack plugins\<id> --output <id>-<version>.wsd
 wsd-plugin verify <id>-<version>.wsd
 ```
 
-Das leere Workspace kann jederzeit ohne CLI-Release gepr?ft werden:
+Rust-Tests und Komponenten-API-Pr?fungen laufen direkt im Workspace:
 
 ```powershell
 cargo metadata --format-version 1 --no-deps
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 python -B -m unittest discover -s tests -v
 ```
+
+CI baut die `wsd-plugin`-CLI deterministisch aus demselben fest gepinnten
+Wireless-Stream-Deck-Commit wie das Plugin-SDK, wenn kein ver?ffentlichtes
+CLI-Archiv konfiguriert ist. Der echte Release-Workflow nutzt weiterhin
+ausschlie?lich das ver?ffentlichte und per SHA-256 gepinnte CLI-Archiv.
 
 ## Signierschl?ssel
 
@@ -78,10 +86,10 @@ Schl?ssel wird als `WSD_PLUGIN_PUBKEY` in Wireless Stream Deck eingebettet.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) l?uft f?r Pull Requests,
 Pushes auf `main` und manuell. Es validiert TOML, `index.json`, Skripte sowie den
-Cargo-Workspace; vorhandene Plugins werden ohne Signierschl?ssel gebaut,
-gepackt und verifiziert. Solange keine Plugins vorhanden sind, darf eine noch
-nicht ver?ffentlichte `wsd-plugin`-CLI lediglich als Warnung ?bersprungen
-werden.
+Cargo-Workspace; vorhandene Plugins werden als WASI-P2-Komponente ohne
+Signierschl?ssel gebaut, gepackt und verifiziert. CI erzeugt danach einen
+tempor?ren Testschl?ssel unter `target/`, signiert nur Kopien und l?scht den
+ganzen Testordner wieder. Kein privater Schl?ssel wird committed.
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) reagiert auf
 Tags im Format `<id>-v<version>` und kann manuell mit dem Eingabefeld `plugin`
@@ -110,7 +118,7 @@ auf dem Tag:
 gh workflow run release.yml --repo moonyxk/wsd-plugins --ref <id>-v<version> -f plugin=<id>
 ```
 
-### Voraussetzungen im leeren Starter-Repository
+### Voraussetzungen vor dem ersten Plugin-Release
 
 Vor dem ersten echten Plugin-Release muss der Repository-Owner:
 
@@ -126,9 +134,9 @@ Vor dem ersten echten Plugin-Release muss der Repository-Owner:
    Release-Job erlauben und Schreibrechte f?r `main`, Tags und Workflows auf
    vertrauensw?rdige Maintainer beschr?nken.
 
-Aktuell gibt es noch kein offizielles App-/CLI-Release; deshalb bleiben reale
-Signier- und Release-L?ufe blockiert, w?hrend die leere Workspace-CI gr?n
-laufen kann.
+Aktuell fehlen die offiziellen App-/CLI-Release-Variablen und der Signierschl?ssel;
+deshalb bleiben reale Signier- und Release-L?ufe blockiert. Source-, Unit- und
+Unsigned-Package-Pr?fungen k?nnen trotzdem in CI laufen.
 
 ## Galerieindex
 

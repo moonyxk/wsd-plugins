@@ -56,14 +56,40 @@ jobs:
           rustc --version
           cargo --version
           mkdir -p target
-          cargo metadata --format-version 1 --no-deps > target/workspace-metadata.json
+          cargo metadata --locked --format-version 1 --no-deps > target/workspace-metadata.json
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
       - name: Install and validate released wsd-plugin
+        id: cli
         env:
           GH_TOKEN: ${{ github.token }}
-          ALLOW_MISSING: ${{ steps.plugins.outputs.has_plugins == 'false' }}
+          ALLOW_MISSING: 'true'
           REQUIRE_PIN: 'false'
           WSD_PLUGIN_RELEASE_TAG: ${{ vars.WSD_PLUGIN_RELEASE_TAG }}
           WSD_PLUGIN_RELEASE_SHA256: ${{ vars.WSD_PLUGIN_RELEASE_SHA256 }}
         run: python3 scripts/install_cli.py
+      - name: Build the pinned source CLI when no release is published
+        if: steps.cli.outputs.installed != 'true'
+        run: >-
+          cargo install
+          --git https://github.com/moonyxk/WirelessStreamDeck
+          --rev 601ac94922e1543e7d2d4802040eb0dd0e03b27a
+          --locked
+          --root target/tooling
+          wsd-plugin
       - name: Build, pack, and verify plugins without a signing key
         run: python3 scripts/repo.py build
+      - name: Verify an ephemeral test signature
+        run: |
+          set -euo pipefail
+          test_dir="target/signing-check"
+          mkdir -p "$test_dir"
+          trap 'rm -rf "$test_dir"' EXIT
+          ./target/tooling/bin/wsd-plugin keygen --output "$test_dir/ci.key"
+          for package in target/packages/*.wsd; do
+            signed="$test_dir/$(basename "$package")"
+            cp "$package" "$signed"
+            ./target/tooling/bin/wsd-plugin sign "$signed" --key "$test_dir/ci.key"
+            ./target/tooling/bin/wsd-plugin verify "$signed" --public-key "$test_dir/ci.key.pub"
+          done

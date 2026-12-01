@@ -17,9 +17,9 @@ Tests und passende Dokumentation im selben Beitrag enthalten.
 5. Keine bin?ren Zielartefakte, `.wsd`-Pakete, Schl?ssel oder Geheimnisse
    committen.
 
-Das erste reale Plugin, PowerPoint, wird separat in
-[#12](https://github.com/moonyxk/WirelessStreamDeck/issues/12) umgesetzt; dieses
-Starter-Repository f?gt es nicht hinzu.
+Das erste Plugin, PowerPoint, ist unter
+`plugins/powerpoint/` implementiert. Es ist erst nach einem offiziell signierten
+Release im Galerieindex sichtbar.
 
 ## Pr?fungen
 
