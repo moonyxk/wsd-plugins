@@ -1,6 +1,6 @@
 [workspace]
-resolver = "2"
-members = ["plugins/*"]
+resolver = "3"
+members = []
 
 [workspace.package]
 edition = "2021"
